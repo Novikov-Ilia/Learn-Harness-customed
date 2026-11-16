@@ -33,14 +33,19 @@ export function ChatLearningPanel({ chatId, kind = "teach", onBranchCreated }: {
 		const off = [hub.subscribe("record-changed", onChange), hub.subscribe("turn-settled", onChange), hub.onResync(() => void refresh())];
 		return () => { for (const unsubscribe of off) unsubscribe(); };
 	}, [hub, chatId, refresh]);
-	const branch = async (blockId?: string) => {
+	const branch = async (blockId?: string, practice = false) => {
 		if (inFlight.current) return; inFlight.current = true; setBusy(true); setError(undefined);
-		const action = blockId ?? branchTitle.trim();
+		const title = practice ? undefined : branchTitle.trim() || undefined;
+		const action = JSON.stringify({ blockId, title, practice });
 		if (retry.current?.action !== action) retry.current = { action, requestId: crypto.randomUUID() };
 		try {
-			const response = await fetch(`/api/chats/${chatId}/branches`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: branchTitle.trim() || undefined, requestId: retry.current.requestId, blockId }) });
+			const response = await fetch(`/api/chats/${chatId}/branches`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, requestId: retry.current.requestId, blockId, kind: practice ? "practice" : undefined }) });
 			const result = await response.json(); if (!response.ok || typeof result.id !== "string") throw new Error(result.error || "The branch could not be created");
 			if (blockId) { const block = data.tree?.nodes.find((node) => node.id === blockId); if (!stashOpeningPrompt(result.id, `Начни освоение выбранного блока «${block?.title ?? blockId}». Используй материалы, цель и результаты диагностики из унаследованного контекста. Область блока: ${block?.summary ?? block?.title ?? blockId}.`)) throw new Error("The child chat was saved, but its opening message could not be handed over. Try starting the block again."); }
+			if (practice && !stashOpeningPrompt(result.id, "Начни закрепление материала, который мы уже прошли в родительском учебном чате. Дай одну новую задачу на понимание, в которой мне нужно самостоятельно выбрать способ решения.")) {
+				throw new Error("The practice chat was saved, but its opening message could not be handed over. Try starting practice again.");
+			}
+			retry.current = undefined;
 			if (onBranchCreated) onBranchCreated(result.id); else window.location.assign(`/chat/${encodeURIComponent(result.id)}`);
 		} catch (failure) { setError(failure instanceof Error ? failure.message : "The branch could not be created"); }
 		finally { inFlight.current = false; setBusy(false); }
@@ -51,6 +56,7 @@ export function ChatLearningPanel({ chatId, kind = "teach", onBranchCreated }: {
 		<details><summary className="cursor-pointer text-sm font-medium">Learning note</summary><div className="pt-3"><LearningNoteView note={data.note} /></div></details>
 		{data.kind === "planning" && <div className="space-y-2" data-testid="planning-blocks"><p className="text-sm font-medium">Choose a block to start learning</p>{data.tree?.nodes.length ? data.tree.nodes.map((block) => <div key={block.id} className="rounded-lg border p-2"><p className="text-sm font-medium">{block.title}</p>{block.summary && <p className="mt-1 text-sm text-muted-foreground">{block.summary}</p>}<button type="button" disabled={busy} data-testid={`start-plan-block-${block.id}`} onClick={() => void branch(block.id)} className="mt-2 rounded border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50">Start block in a child chat</button></div>) : <p className="text-sm text-muted-foreground">The planner will read your materials, diagnose your starting point and prepare the blocks.</p>}</div>}
 		<div className="flex items-center gap-2"><input aria-label="Branch topic" placeholder="Subtopic for a new branch" value={branchTitle} onChange={(event) => setBranchTitle(event.target.value)} className="min-w-0 flex-1 rounded border bg-background px-2 py-1 text-sm" /><button type="button" disabled={busy} onClick={() => void branch()} className="rounded border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50">{busy ? "Creating…" : "Branch chat"}</button></div>
+		{data.kind === "teach" && <button type="button" disabled={busy} onClick={() => void branch(undefined, true)} className="rounded border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50">Practice this lesson</button>}
 		{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 	</section>;
 }

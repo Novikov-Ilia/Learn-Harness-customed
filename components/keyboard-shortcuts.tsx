@@ -77,6 +77,12 @@ export function KeyboardShortcuts() {
 			}
 
 			if (e.key === "Escape") {
+				const attachmentViewer = document.querySelector<HTMLDialogElement>("dialog[data-attachment-image-viewer][open]");
+				if (attachmentViewer) {
+					e.preventDefault();
+					attachmentViewer.close();
+					return;
+				}
 				// Our own overlay is the topmost layer.
 				if (cheatOpen) {
 					setCheatOpen(false);

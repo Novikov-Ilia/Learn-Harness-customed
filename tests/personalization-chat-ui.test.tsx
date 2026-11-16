@@ -88,3 +88,43 @@ test("N4: a late response from the previous chat cannot overwrite the new chat's
     assert.match(host.textContent!, /NEW CHAT KNOWLEDGE/); assert.doesNotMatch(host.textContent!, /OLD PRIVATE KNOWLEDGE/);
   } finally { await act(async () => root.unmount()); host.remove(); }
 });
+
+test("the teaching panel opens a practice branch with an initial practice request", async () => {
+  const { ChatLearningPanel } = await load("../components/chat-learning-panel.tsx");
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  let opened = ""; let posted: any;
+  globalThis.fetch = async (_url, init) => {
+    if (init?.method === "POST") { posted = JSON.parse(init.body as string); return Response.json({ id: "practice-child" }); }
+    return Response.json({ kind: "teach", title: "Limits" });
+  };
+  try {
+    await act(async () => { root.render(<ChatLearningPanel chatId="teaching" onBranchCreated={(id: string) => { opened = id; }} />); });
+    const button = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Practice this lesson");
+    assert.ok(button);
+    await act(async () => { button.click(); });
+    assert.equal(posted.kind, "practice");
+    assert.equal(opened, "practice-child");
+    assert.match(memory.get("lh.openingPrompt.practice-child") ?? "", /закрепление/);
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});
+
+test("a sent managed image opens from its thumbnail without making draft thumbnails interactive", async () => {
+  const { FilePathChip } = await load("../components/file-path-chip.tsx");
+  const file = "/data/attachments/7c6715c2-9548-4b39-8d4a-9545c698ee4f/diagram.png";
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  try {
+    await act(async () => { root.render(<><FilePathChip path={file} /><FilePathChip path={file} contentEditable={false} /></>); });
+    const buttons = host.querySelectorAll<HTMLButtonElement>('button[aria-label="View diagram.png"]');
+    assert.equal(buttons.length, 1);
+    assert.ok(buttons[0]!.querySelector("img"));
+    const dialog = host.querySelector("dialog")!;
+    let shown = false;
+    let closed = false;
+    Object.assign(dialog, { showModal: () => { shown = true; }, close: () => { closed = true; } });
+    await act(async () => { buttons[0]!.click(); });
+    assert.equal(shown, true);
+    assert.equal(dialog.querySelector("img")?.getAttribute("src"), "/api/attachments/7c6715c2-9548-4b39-8d4a-9545c698ee4f");
+    await act(async () => { dialog.querySelector("button")!.click(); });
+    assert.equal(closed, true);
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});

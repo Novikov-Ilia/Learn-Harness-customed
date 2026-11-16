@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Local managed attachment previews must bypass the Next image optimizer. */
-import React, { Fragment } from "react";
+"use client";
+
+import React, { Fragment, useRef, useState } from "react";
 import {
 	File,
 	FileArchive,
@@ -31,22 +33,44 @@ export interface FilePathChipProps {
 	className?: string;
 }
 
-/** Pure presentation: no links, open actions, HTML injection or path probing. */
+function SentImage({ url, label }: { url: string; label: string }) {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const [loaded, setLoaded] = useState(false);
+	return <>
+		<button type="button" aria-label={"View " + label} aria-haspopup="dialog" className="shrink-0 cursor-zoom-in rounded"
+			onClick={() => { setLoaded(true); dialog.current?.showModal(); }}>
+			<img src={url} alt={label} className="max-h-40 max-w-48 rounded object-contain" />
+		</button>
+		<dialog ref={dialog} data-attachment-image-viewer="" role="dialog" aria-label={label}
+			className="m-auto max-h-[95dvh] max-w-[95vw] overflow-auto rounded-lg border bg-card p-3 text-card-foreground backdrop:bg-black/75"
+			onClose={() => setLoaded(false)}>
+			<div className="mb-2 flex items-center justify-between gap-3">
+				<span className="min-w-0 break-all">{label}</span>
+				<button type="button" className="rounded border px-2 py-1 text-xs" onClick={() => dialog.current?.close()}>Close</button>
+			</div>
+			{loaded && <img src={url} alt={label} className="max-h-[80dvh] max-w-[88vw] object-contain" />}
+		</dialog>
+	</>;
+}
+
+/** Managed images can be enlarged from the transcript; editor chips stay atomic. */
 export function FilePathChip({ path, contentEditable, className }: FilePathChipProps) {
 	const label = filePathLabel(path);
 	const Icon = fileIcon(label);
 	const attachment = attachmentPreview(path);
 	return (
 		<span
-			role="img"
+			role={attachment && contentEditable !== false ? undefined : "img"}
 			aria-label={path}
 			title={path}
 			contentEditable={contentEditable}
 			className={`inline-flex max-w-full items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 align-middle text-sm${className ? ` ${className}` : ""}`}
 		>
-			{attachment?.image ? <img src={attachment.url} alt={label} className="max-h-40 max-w-48 rounded object-contain" /> : <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
+			{attachment?.image ? (contentEditable === false
+				? <img src={attachment.url} alt={label} className="max-h-40 max-w-48 rounded object-contain" />
+				: <SentImage url={attachment.url} label={label} />) : <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
 			<span className="min-w-0 truncate">{label}</span>
-			{attachment && contentEditable !== false && <a href={attachment.url} target="_blank" rel="noreferrer" className="shrink-0 text-xs underline" aria-label={`Open ${label}`}>Open</a>}
+			{attachment && !attachment.image && contentEditable !== false && <a href={attachment.url} target="_blank" rel="noreferrer" className="shrink-0 text-xs underline" aria-label={`Open ${label}`}>Open</a>}
 		</span>
 	);
 }

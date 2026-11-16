@@ -210,3 +210,23 @@ test("B3: child notes never split a question call from its submitted answer in p
   const callIndex = wire.findIndex((m) => m.role === "assistant");
   assert.equal(wire[callIndex + 1]?.role, "toolResult", "providers require question results adjacent to their call, before user-role notes");
 });
+
+test("the practice action creates a separate practice chat from the teaching snapshot", async () => {
+  const { POST } = await import("../app/api/chats/[id]/branches/route.ts");
+  const start = (id: string, body: object) => POST(new Request("http://localhost/api/chats/branch", { method: "POST", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+  const parent = chatStore.createChat("Limits");
+  chatStore.saveMessages(parent.id, [user("objective", "Limits"), assistant("lesson", "We derived the squeeze theorem")]);
+  const before = read(parent.id);
+  const response = await start(parent.id, { requestId: "practice", kind: "practice" });
+  assert.equal(response.status, 200);
+  const child = read((await response.json()).id);
+  assert.equal(child.kind, "practice");
+  assert.equal(child.parentId, parent.id);
+  assert.deepEqual(child.messages, []);
+  assert.deepEqual(child.contextSnapshot.messages.slice(0, before.messages.length), before.messages);
+  assert.match(child.contextSnapshot.messages.at(-1).content, /previously taught material/i);
+  assert.deepEqual(read(parent.id), before);
+  assert.equal((await (await start(parent.id, { requestId: "practice", kind: "practice" })).json()).id, child.id);
+  assert.equal((await start(child.id, { requestId: "invalid-parent", kind: "practice" })).status, 400);
+  assert.equal((await start(parent.id, { requestId: "unknown-kind", kind: "other" })).status, 400);
+});
