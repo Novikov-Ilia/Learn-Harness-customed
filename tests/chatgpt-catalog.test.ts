@@ -50,3 +50,15 @@ test("account/full and catalog authority changes reject outstanding old leases w
  ipc({ channel: "lh:chatgpt", kind: "state", stamp: { epoch: 2, authorityRevision: 3, revision: 8 }, status: status("B"), invalidate: "none" });
  assert.equal(chatGPTModels().length, 0); await assert.rejects(chatGPTLease(newScope, false));
 });
+
+test("GPT-6.2 models become selectable only when exposed by the active ChatGPT account", async () => {
+ const supported = piModels().getModels("openai").filter((m) => m.api === "openai-responses");
+ const ids = ["gpt-6.2-sol", "gpt-6.2-astra"];
+ for (const id of ids) assert.ok(supported.some((m) => m.id === id), id);
+ const refresh = refreshChatGPTModels(supported as Parameters<typeof refreshChatGPTModels>[0]);
+ reply(pending.at(-1), { ...value("B", 9, "B", 3), models: [{ id: ids[0], name: "GPT-6.2 Sol" }, { id: "unrecognized-model", name: "Unknown" }] });
+ await refresh;
+ assert.deepEqual(chatGPTModels().map((m) => m.id), [ids[0]]);
+ assert.ok(chatGPTScopeCurrent(chatGPTScope(ids[0]!)));
+ assert.throws(() => chatGPTScope(ids[1]!));
+});

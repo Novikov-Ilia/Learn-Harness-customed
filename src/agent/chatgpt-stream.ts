@@ -94,7 +94,12 @@ export function chatGPTStream(background: () => boolean, lifecycle?: ChatGPTDisp
 					apiKey: credentials.accessToken,
 					signal,
 					maxRetries: 0,
-					headers: { "OpenAI-Beta": null, ...options?.headers },
+					headers: {
+						"OpenAI-Beta": null,
+						// Preserve the subscription session header after pi-ai's API header rename.
+						...(options?.sessionId ? { session_id: options.sessionId } : {}),
+						...options?.headers,
+					},
 					fetch: async (input, init) => {
 						check();
 						if (committed) throw new Error("ChatGPT does not retry admitted requests");

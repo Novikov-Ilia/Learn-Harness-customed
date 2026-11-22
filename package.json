@@ -26,8 +26,8 @@
 	},
 	"dependencies": {
 		"@agentclientprotocol/sdk": "0.16.1",
-		"@earendil-works/pi-agent-core": "1.4.0",
-		"@earendil-works/pi-ai": "1.4.0",
+		"@earendil-works/pi-agent-core": "1.6.0",
+		"@earendil-works/pi-ai": "1.6.0",
 		"@learnharness/antigravity-runtime": "file:vendor/antigravity-runtime",
 		"@modelcontextprotocol/sdk": "1.32.1",
 		"@mozilla/readability": "^0.6.0",
