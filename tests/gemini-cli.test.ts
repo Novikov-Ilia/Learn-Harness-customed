@@ -41,7 +41,7 @@ afterEach(async () => {
 test("M1/M7: Gemini CLI models are image-capable, separate from Google API, and own no API-key auth", async () => {
 	const provider = createGeminiCliProvider(() => { throw new Error("not invoked"); });
 	assert.equal(provider.id, "gemini-cli");
-	assert.deepEqual(GEMINI_CLI_MODELS.map((m) => m.id), ["auto", "pro", "flash", "flash-lite"]);
+	assert.deepEqual(GEMINI_CLI_MODELS.map((m) => m.id), ["auto", "pro", "flash", "flash-lite", "gemini-4-neon", "gemini-4-argon", "gemini-4-hydrogen", "gemini-4-carbon"]);
 	for (const model of GEMINI_CLI_MODELS) { assert.equal(model.provider, "gemini-cli"); assert.deepEqual(model.input, ["text", "image"]); }
 });
 

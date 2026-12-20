@@ -1,4 +1,4 @@
-// Offline ACP peer for the Antigravity 1.5.0 adapter. Never authenticates or calls a model.
+// Offline ACP peer for the Antigravity 1.5.14 adapter. Never authenticates or calls a model.
 import { createInterface } from 'node:readline';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -21,7 +21,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
  const respond = (result) => emit({ jsonrpc: '2.0', id: request.id, result });
  const error = (message) => emit({ jsonrpc: '2.0', id: request.id, error: { code: -32000, message } });
  try {
- if (request.method === 'initialize') return respond({ protocolVersion: 1, authMethods: [{ id: 'oauth-personal', name: 'Login with Google' }], agentCapabilities: { promptCapabilities: { image: true }, mcpCapabilities: { http: true } }, agentInfo: { name: 'Antigravity ACP Server', version: '1.5.0' } });
+ if (request.method === 'initialize') return respond({ protocolVersion: 1, authMethods: [{ id: 'oauth-personal', name: 'Login with Google' }], agentCapabilities: { promptCapabilities: { image: true }, mcpCapabilities: { http: true } }, agentInfo: { name: 'Antigravity ACP Server', version: '1.5.14' } });
  if (request.method === 'authenticate') {
   if (mode === 'login-wait') return;
   if (mode === 'auth-error') return error('Google authentication required');
@@ -36,7 +36,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   const server = request.params.mcpServers[0];
   assert.equal(server?.type, 'http'); assert.equal(server?.name, 'learnharness');
   assert.equal(server?._meta?.antigravity?.forceAllToolsEager, true);
-  if (server) { mcp = new Client({ name: 'offline-gemini', version: '1.5.0' }); await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: Object.fromEntries(server.headers.map((h) => [h.name, h.value])) } })); await mcp.listTools(); }
+  if (server) { mcp = new Client({ name: 'offline-gemini', version: '1.5.14' }); await mcp.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: Object.fromEntries(server.headers.map((h) => [h.name, h.value])) } })); await mcp.listTools(); }
   return respond({ sessionId: 'fixture-session', models: { currentModelId: 'pro', availableModels: ['auto', 'pro', 'flash', 'flash-lite'].map((id) => ({ modelId: id, name: id })) } });
  }
  if (request.method === 'session/set_model') return respond({});

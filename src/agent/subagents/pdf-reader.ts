@@ -7,7 +7,7 @@ import { resolveSourcePath } from "../tools/fs-shared.ts";
 import { piEngineFor, type PiEngine, type ThinkingLevel } from "../models.ts";
 import { providerEventObserver, type ProviderEventObserver } from "../provider-events.ts";
 import { backgroundCaptureStream, createBackgroundCapture, type BackgroundCapture } from "../background-capture.ts";
-import type { PdfResult, PdfToolInput } from "../../core/contracts.ts";
+import type { PdfFigure, PdfResult, PdfToolInput } from "../../core/contracts.ts";
 import { getHeadless, type HeadlessApi } from "./headless.ts";
 import { pdfExtract, pdfInfo, pdfProbe, pdfSearch, type PdfSearchHit } from "./pdf-ops.ts";
 
@@ -15,7 +15,7 @@ import { pdfExtract, pdfInfo, pdfProbe, pdfSearch, type PdfSearchHit } from "./p
  * The pdf-reader sub-agent (sources v0, 2026-09): reads a learner-provided
  * PDF on the teacher's behalf — a hand-rolled loop like the visual-maker's
  * (image-in-the-loop can't ride the execute-tool plumbing: rendered pages
- * are shown to THIS agent's eyes, never delivered onward — user-decided).
+ * are shown to this agent; only selected source crops are delivered to the chat).
  *
  * System prompt = the pdf-reader skill's reading doctrine, verbatim in
  * strategy: triage with pdf_info FIRST, then size-based strategy — short
@@ -52,7 +52,14 @@ Tool outputs may be error strings (file unreadable, invalid regex, no hits). Ada
 page spec, change the query, lower DPI. If the document genuinely cannot answer the question,
 say so in the brief instead of inventing content.
 
-Your FINAL assistant message is your entire deliverable — it must stand alone, in this format:
+For a textbook exercise, check whether its statement refers to a figure, and visually
+inspect the exercise page (and the referenced figure page if different). If you identify
+the exercise's figure, call pdf_crop_figure to deliver the original pixels directly
+to the learner's chat. Include all labels and a small margin; exclude neighboring problems.
+Use normalized coordinates on the rendered page, measured from the upper left. Never substitute
+an unrelated figure or invent a picture. If you cannot locate or verify the figure, say so.
+
+Your FINAL assistant message is the teacher's text brief, in this format:
 2-6 sentences (or short sections) answering the teacher's question from the document, each
 claim cited as (p. N). End with a line "Pages consulted: N, N, …" listing every page you
 extracted or rendered.`;
@@ -63,6 +70,23 @@ const MAX_ITERATIONS = 14;
 const RENDER_BATCH_CAP = 6;
 /** Extract output ceiling — narrow the spec instead of dumping a book. */
 const EXTRACT_CAP = 24_000;
+const FIGURE_CAP = 4;
+const FIGURE_BYTES_CAP = 2 * 1024 * 1024;
+
+async function cropFigure(png: Buffer, left: number, top: number, right: number, bottom: number): Promise<Buffer> {
+	const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+	const source = await loadImage(png);
+	const x = Math.floor(left * source.width);
+	const y = Math.floor(top * source.height);
+	const width = Math.ceil(right * source.width) - x;
+	const height = Math.ceil(bottom * source.height) - y;
+	const scale = Math.min(1, 1600 / Math.max(width, height));
+	const canvas = createCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+	canvas.getContext("2d").drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
+	const cropped = canvas.toBuffer("image/png");
+	if (cropped.length > FIGURE_BYTES_CAP) throw new Error("Figure exceeds 2 MiB; use a tighter region.");
+	return cropped;
+}
 
 export interface PdfReaderOptions {
 	engine?: PiEngine;
@@ -107,6 +131,18 @@ export function createPdfTools(_pdfPath: string): Record<string, Tool> {
 				dpi: Type.Optional(
 					Type.Integer({ minimum: 72, maximum: 300, description: "Render DPI (100 text / 150 default / 200 dense)" }),
 				),
+			}),
+		},
+		pdf_crop_figure: {
+			name: "pdf_crop_figure",
+			description: "Deliver an original exercise figure to the chat. First inspect it with pdf_render. Select only the figure, including all labels and a small margin. Coordinates are fractions of the rendered page from the top-left corner.",
+			parameters: Type.Object({
+				page: Type.Integer({ minimum: 1 }),
+				left: Type.Number({ minimum: 0, maximum: 1 }),
+				top: Type.Number({ minimum: 0, maximum: 1 }),
+				right: Type.Number({ minimum: 0, maximum: 1 }),
+				bottom: Type.Number({ minimum: 0, maximum: 1 }),
+				caption: Type.String({ minLength: 1, maxLength: 160, description: "Original figure number or short source label." }),
 			}),
 		},
 		pdf_search: {
@@ -204,6 +240,9 @@ export async function runPdfReaderAgent(
 	 *  Search-hit context lines consult but don't read (the "78 pages
 	 *  consulted" overstatement split, sources v1 2026-09-19). */
 	const read = new Set<number>();
+	const shownPages = new Set<number>();
+	const figures: PdfFigure[] = [];
+	const savedRegions = new Set<string>();
 	let finalText = "";
 	let nudged = false;
 	let captureError: unknown;
@@ -246,7 +285,7 @@ export async function runPdfReaderAgent(
 					];
 					continue;
 				}
-				return { path: pdfPath, question: input.question, brief: finalText || "(no brief text)", pagesRead: [...read].sort((a, b) => a - b), pagesConsulted: [...consulted].sort((a, b) => a - b) };
+				return { path: pdfPath, question: input.question, brief: finalText || "(no brief text)", ...(figures.length ? { figures } : {}), pagesRead: [...read].sort((a, b) => a - b), pagesConsulted: [...consulted].sort((a, b) => a - b) };
 			}
 
 			const toolResults: ToolResultMessage[] = [];
@@ -270,6 +309,24 @@ export async function runPdfReaderAgent(
 							consulted.add(p);
 							read.add(p);
 						}
+					} else if (call.name === "pdf_crop_figure") {
+						const { page, left, top, right, bottom, caption } = args;
+						if (typeof page !== "number" || !shownPages.has(page)) throw new Error("Inspect this page with pdf_render first.");
+						if (typeof left !== "number" || typeof top !== "number" || typeof right !== "number" || typeof bottom !== "number"
+							|| ![left, top, right, bottom].every(Number.isFinite) || left < 0 || top < 0 || right > 1 || bottom > 1 || left >= right || top >= bottom
+							|| (left === 0 && top === 0 && right === 1 && bottom === 1)) throw new Error("Choose a figure region within the page (coordinates from 0 to 1), excluding the rest of the page.");
+						if (typeof caption !== "string" || !caption.trim() || caption.length > 160) throw new Error("Provide a short figure caption.");
+						const key = [page, left, top, right, bottom].join(":");
+						if (!savedRegions.has(key)) {
+							if (figures.length >= FIGURE_CAP) throw new Error("This job already has four figures.");
+							const [source] = await headless.renderPdfPages(pdfPath, [page], { dpi: 200 });
+							if (!source || source.page !== page) throw new Error("Could not render the original page.");
+							const cropped = await cropFigure(source.png, left, top, right, bottom);
+							opts.abortSignal?.throwIfAborted();
+							figures.push({ page, caption: caption.trim(), pngBase64: cropped.toString("base64") });
+							savedRegions.add(key);
+						}
+						toolResults.push(toolText(call.id, call.name, `Original figure from PDF page ${page} queued for display in the chat.`));
 					} else if (call.name === "pdf_search") {
 						const query = String(args.query ?? "");
 						const contextLines = numOr(args.context_lines, 3);
@@ -328,6 +385,7 @@ export async function runPdfReaderAgent(
 			for (const result of toolResults) capture?.toolResult(result);
 			messages = [...messages, ...toolResults];
 			if (renderedImages) {
+				for (const page of renderedImages) if (page.image.ok) shownPages.add(page.page);
 				messages = [
 					...messages,
 					{

@@ -6,6 +6,7 @@ import type { LhViewMessage } from "@/src/core";
 import { isSubagentFailure } from "@/src/core";
 import { DemoOutputCard } from "@/components/artifacts/demo-card";
 import { PdfBriefCard, ResearchBriefCard } from "@/components/artifacts/job-card";
+import { SentImage } from "@/components/file-path-chip";
 import { VisualOutputCard } from "@/components/artifacts/visual-card";
 
 /**
@@ -49,12 +50,22 @@ export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
 			) : (
 				<ResearchCompleteBadge result={data.result as ResearchResult} />
 			);
-		case "pdf":
+		case "pdf": {
+			const result = data.result as PdfResult;
 			return isSubagentFailure("pdf", data.result as PdfResult) ? (
 				<PdfBriefCard output={data.result} />
 			) : (
-				<PdfCompleteBadge result={data.result as PdfResult} />
+				<div className="space-y-3">
+					{result.figures?.map((figure, index) => (
+						<figure key={index} className="rounded-xl border bg-card p-3" data-testid="pdf-source-figure">
+							<SentImage url={`data:image/png;base64,${figure.pngBase64}`} label={figure.caption} />
+							<figcaption className="text-xs text-muted-foreground">{figure.caption} · PDF, p. {figure.page}</figcaption>
+						</figure>
+					))}
+					<PdfCompleteBadge result={result} />
+				</div>
 			);
+		}
 		case "demo":
 			return <DemoOutputCard output={data.result} messageId={message.id} initialInverted={data.ui?.inverted ?? false} />;
 		case "visual":

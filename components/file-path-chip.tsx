@@ -33,7 +33,7 @@ export interface FilePathChipProps {
 	className?: string;
 }
 
-function SentImage({ url, label }: { url: string; label: string }) {
+export function SentImage({ url, label }: { url: string; label: string }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [loaded, setLoaded] = useState(false);
 	return <>

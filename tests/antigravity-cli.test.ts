@@ -9,7 +9,7 @@ import { antigravitySession } from "../src/agent/gemini-cli/session.ts";
 
 test("Antigravity runtime replaces retired Gemini CLI and isolates account routing", () => {
 	const installation = geminiInstallation();
-	assert.equal(installation.version, "1.5.0");
+	assert.equal(installation.version, "1.5.14");
 	assert.equal(installation.installed, true);
 	assert(installation.entry?.endsWith("antigravity"));
 	assert(geminiProfileDir.endsWith("antigravity-cli-credentials"));
@@ -38,7 +38,7 @@ test("Actual bundled Antigravity negotiates OAuth, images and custom instruction
 		child = await runBundledGemini({ cwd: directory, env: geminiCliEnvironment(process.env, directory) });
 		const hello = await bounded(geminiAcp(child, () => {}).initialize(), 15_000, "Antigravity initialize timed out");
 		assert.equal(hello.agentInfo?.name, "Antigravity ACP Server");
-		assert.equal(hello.agentInfo?.version, "1.5.0");
+		assert.equal(hello.agentInfo?.version, "1.5.14");
 		assert(hello.authMethods?.some((method) => method.id === "oauth-personal"));
 		assert.equal(hello.agentCapabilities?.promptCapabilities?.image, true);
 		assert.equal((hello.agentCapabilities?._meta?.antigravity as any)?.systemPrompt?.append, true);

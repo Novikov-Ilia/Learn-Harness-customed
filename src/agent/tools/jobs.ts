@@ -118,7 +118,8 @@ const PDF_DESCRIPTION =
 	"reading for equations and diagrams) and returns a brief with page citations. Use it when the learner gives you a PDF path " +
 	"and you need its CONTENT for the lesson. The call is ASYNC and fire-and-forget — it resolves immediately and your turn " +
 	"continues; the brief arrives later as a new message. For quick looks at plain text or image files, use the read tool " +
-	"directly instead of dispatching.";
+	"directly instead of dispatching. When reading a textbook exercise, identify its number and request the original associated figure, if present. " +
+	"The PDF reader can crop that figure from the source page and show it to the learner in the chat.";
 
 /**
  * Per-request job tool registry: each tool closes over the composition root's

@@ -438,6 +438,21 @@ describe("steer card rendering (the delivered artifact)", () => {
 		assert.ok(html.includes("britannica.com/plato"), "source links ride inside the details");
 	});
 
+	it("shows the original PDF crop outside the brief and sends only its citation to the tutor", () => {
+		const pngBase64 = createCanvas(10, 10).toBuffer("image/png").toString("base64");
+		const steer = buildSubagentSteer({ id: "pdf-figure", kind: "pdf", toolCallId: "crop" }, {
+			path: "book.pdf", question: "Read Exercise 1", brief: "Exercise 1 (p. 2).",
+			pagesRead: [2], pagesConsulted: [2], figures: [{ page: 2, caption: "Fig. 1", pngBase64 }],
+		});
+		assert.ok(typeof steer.content === "string" && steer.content.includes("Fig. 1 (p. 2)"));
+		assert.ok(!steer.content.includes(pngBase64));
+		const html = renderToStaticMarkup(<SubagentSteerCard message={projectNative([steer])[0] as never} />);
+		assert.ok(html.indexOf('data-testid="pdf-source-figure"') >= 0);
+		assert.ok(html.indexOf('data-testid="pdf-source-figure"') < html.indexOf('data-testid="pdf-complete-badge"'));
+		assert.ok(html.includes("data:image/png;base64," + pngBase64));
+		assert.match(html, /Fig\. 1 · PDF, p\. 2/);
+	});
+
 	it("renders a quiet PDF-reading-complete one-liner (sources v0) whose collapsed details carries the brief + pages", () => {
 		const steer = buildSubagentSteer(
 			{ id: "jpf", kind: "pdf", toolCallId: "cpf" },

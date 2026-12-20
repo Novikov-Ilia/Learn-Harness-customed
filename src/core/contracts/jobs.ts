@@ -227,13 +227,18 @@ export interface VisualResult {
 /** The pdf-reader (sources v0, 2026-09): reads a learner-provided PDF on
  *  the teacher's behalf — triage, targeted extraction, look-at-the-page
  *  renders inside its own loop — and returns a text brief with page
- *  citations (user-decided: rendered images never leave the sub-agent's
- *  context; the teacher gets text). */
+ *  citations and optional cropped source figures. */
 export interface PdfToolInput {
 	/** Path to the learner's PDF (relative or absolute). */
 	path: string;
 	/** What the teacher needs from the document — focuses the brief. */
 	question: string;
+}
+
+export interface PdfFigure {
+	page: number;
+	caption: string;
+	pngBase64: string;
 }
 
 export interface PdfResult {
@@ -250,6 +255,8 @@ export interface PdfResult {
 	/** Every page whose content entered the loop, search-hit context lines
 	 *  included — the full audit set (the brief's citations may point here). */
 	pagesConsulted: number[];
+	/** Original page crops for the chat UI. Only the textual brief reaches the teacher. */
+	figures?: PdfFigure[];
 }
 
 // ─── Sub-agent steer messages (THE ASYNC PROTOCOL §3–4) ─────────────────────
@@ -349,8 +356,13 @@ function steerText(kind: JobKind, result: ResearchResult | DemoResult | VisualRe
 	}
 	if (kind === "research")
 		return `Research complete — the researcher's full brief follows. Weave it into the lesson and cite its sources when you use its findings:\n\n${(result as ResearchResult).brief}`;
-	if (kind === "pdf")
-		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it:\n\n${(result as PdfResult).brief}`;
+	if (kind === "pdf") {
+		const pdf = result as PdfResult;
+		const figures = pdf.figures?.length
+			? " Original figures already shown in the chat: " + pdf.figures.map((figure) => `${figure.caption} (p. ${figure.page})`).join(", ") + ". Refer to them in your explanation."
+			: "";
+		return `PDF reading complete — the reader's brief on "${pdf.path}" follows, with page citations. Weave it into the lesson and cite pages when you use it.${figures}\n\n${pdf.brief}`;
+	}
 	if (kind === "demo")
 		return `The demo "${(result as DemoResult).title}" is built, headlessly tested, and rendered in the lesson. Builder notes: ${
 			(result as DemoResult).notes ?? "(none)"

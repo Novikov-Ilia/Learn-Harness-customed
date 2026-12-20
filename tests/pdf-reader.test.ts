@@ -236,3 +236,33 @@ describe("pdf-reader loop (faux engine)", () => {
 		assert.deepEqual(result.pagesConsulted, []);
 	});
 });
+it("saves only the original figure pixels as a page-cited chat artifact", async () => {
+	const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+	const page = createCanvas(100, 80);
+	const ctx = page.getContext("2d");
+	ctx.fillStyle = "#ffffff";
+	ctx.fillRect(0, 0, 100, 80);
+	ctx.fillStyle = "#004080";
+	ctx.fillRect(20, 20, 40, 40);
+	const headless = { ...fakeHeadless(), renderPdfPages: async () => [{ page: 1, png: page.toBuffer("image/png") }] };
+	const region = { page: 1, left: 0.2, top: 0.25, right: 0.6, bottom: 0.75, caption: "Figure 1" };
+	const engine = fauxEngine([
+		fauxAssistantMessage([fauxToolCall("pdf_info", {}, { id: "info" })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxToolCall("pdf_crop_figure", region, { id: "unseen" })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxToolCall("pdf_render", { pages: "1" }, { id: "render" })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxToolCall("pdf_crop_figure", { ...region, right: 1.5 }, { id: "invalid" })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxToolCall("pdf_crop_figure", region, { id: "crop" })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("The figure is on p. 1.")]),
+	]);
+	const result = await runPdfReaderAgent({ path: FIXTURE, question: "Read exercise 1 and show its figure." }, { engine, headless });
+	assert.equal(result.figures?.length, 1);
+	const [figure] = result.figures!;
+	assert.equal(figure!.page, 1);
+	assert.equal(figure!.caption, "Figure 1");
+	const image = await loadImage(Buffer.from(figure!.pngBase64, "base64"));
+	assert.equal(image.width, 40);
+	assert.equal(image.height, 40);
+	const preview = createCanvas(40, 40).getContext("2d");
+	preview.drawImage(image, 0, 0);
+	assert.deepEqual([...preview.getImageData(0, 0, 1, 1).data], [0, 64, 128, 255]);
+});

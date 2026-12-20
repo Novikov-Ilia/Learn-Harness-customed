@@ -1,6 +1,6 @@
 # Gemini through Antigravity CLI
 
-LearnHarness now bundles the official **Antigravity CLI 1.5.0** for Linux x64,
+LearnHarness now bundles the official **Antigravity CLI 1.5.14** for Linux x64,
 using ACP SDK 0.16.1. The saved provider key remains `gemini-cli`, so existing
 chat and background-role settings continue to refer to the same provider.
 The visible provider and model labels identify Antigravity CLI.
@@ -27,6 +27,14 @@ The `auto` alias uses Antigravity's default model. Saved `pro`, `flash` and
 `flash-lite` aliases select only an appropriate Gemini model advertised by the
 account's session response. An unavailable alias produces an explicit error,
 without an API-key fallback. Account access and quota are controlled by Google.
+The Models menu also offers explicit selections for Gemini 4 Neon, Argon,
+Hydrogen and Carbon. At session start LearnHarness checks the CLI's model
+list for the signed-in account and uses the exact model or its Medium
+variant. If neither is available, the turn stops with a model availability
+error. Check `/model` in the official CLI for your account's lineup and
+[Google's model table](https://antigravity.google/docs/models#reasoning-model)
+for plan requirements.
+
 Prices and global context limits remain unknown in the UI. Extra AI-credit
 spending is disabled (`useG1Credits: false`).
 

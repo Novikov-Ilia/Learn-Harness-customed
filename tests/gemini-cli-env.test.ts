@@ -28,7 +28,7 @@ test("M7: managed Antigravity startup cannot adopt terminal settings or create a
 		child = await runBundledGemini({ cwd, env: geminiCliEnvironment({ ...process.env, HOME: userHome }, profileDir) });
 		const acp = geminiAcp(child, () => {});
 		const hello = await bounded(acp.initialize(), 15_000, "Native Antigravity environment init timed out");
-		assert.equal(hello.agentInfo?.version, "1.5.0");
+		assert.equal(hello.agentInfo?.version, "1.5.14");
 		assert(hello.authMethods?.some((method) => method.id === "oauth-personal"));
 		assert.equal(await readFile(join(userHome, ".gemini", "antigravity-cli", "settings.json"), "utf8"), foreignSettings);
 		assert.deepEqual(await readdir(join(userHome, ".gemini", "antigravity-cli")), ["settings.json"]);

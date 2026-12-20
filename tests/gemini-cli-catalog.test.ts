@@ -23,12 +23,12 @@ test("M1/M3/M7: catalog admission needs explicit cached Google login; all model 
 	assert.equal(providerKeyPresent("gemini-cli"), false);
 	writeFileSync(join(geminiProfileDir, "connection.json"), JSON.stringify({ backend: "antigravity", authenticatedAt: Date.now() }), { mode: 0o600 });
 	assert.equal(providerKeyPresent("gemini-cli"), true);
-	assert.equal(modelCatalog().models.filter((model) => model.provider === "gemini-cli").length, 4);
+	assert.equal(modelCatalog().models.filter((model) => model.provider === "gemini-cli").length, GEMINI_CLI_MODELS.length);
 	assert.equal(validateChatSettings({ model: { provider: "gemini-cli", id: "pro" } }).ok, true);
 	assert(piModels().getProvider("gemini-cli"));
 	// Conversation agents, planner and independently resolved background roles all
 	// receive this same provider-aware engine factory, without a network call here.
-	for (const id of ["auto", "pro", "flash", "flash-lite"]) assert.equal(piEngineForSpec({ provider: "gemini-cli", id }).model.provider, "gemini-cli");
+	for (const { id } of GEMINI_CLI_MODELS) assert.equal(piEngineForSpec({ provider: "gemini-cli", id }).model.provider, "gemini-cli");
 	rmSync(join(geminiProfileDir, "connection.json"));
 	assert.equal(providerKeyPresent("gemini-cli"), false);
 	assert.equal(modelCatalog().models.some((model) => model.provider === "gemini-cli"), false);

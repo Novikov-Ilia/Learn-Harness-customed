@@ -13,6 +13,10 @@ export const GEMINI_CLI_MODELS: Model<Api>[] = [
 	{ ...shared, id: "pro", name: "Gemini Pro (Antigravity CLI)" },
 	{ ...shared, id: "flash", name: "Gemini Flash (Antigravity CLI)" },
 	{ ...shared, id: "flash-lite", name: "Gemini Flash Lite (Antigravity CLI)" },
+	{ ...shared, id: "gemini-4-neon", name: "Gemini 4 Neon (Antigravity CLI)" },
+	{ ...shared, id: "gemini-4-argon", name: "Gemini 4 Argon (Antigravity CLI)" },
+	{ ...shared, id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen (Antigravity CLI)" },
+	{ ...shared, id: "gemini-4-carbon", name: "Gemini 4 Carbon (Antigravity CLI)" },
 ];
 export function createGeminiCliProvider(stream: StreamFunction) {
 	return createProvider({ id: GEMINI_CLI_PROVIDER, name: "Gemini (Antigravity CLI)", models: GEMINI_CLI_MODELS,
